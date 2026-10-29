@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The SnapBox mark: a square viewfinder, a lens ring and the flash dot. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#FFF2F2EC" android:strokeWidth="3.5"
+        android:pathData="M36,32 L72,32 Q76,32 76,36 L76,72 Q76,76 72,76 L36,76 Q32,76 32,72 L32,36 Q32,32 36,32 Z" />
+    <path android:strokeColor="#FFF2F2EC" android:strokeWidth="6"
+        android:pathData="M54,46 A10,10 0 1,1 53.99,46 Z" />
+    <path android:fillColor="#FFFF3B30"
+        android:pathData="M66,40 A2.6,2.6 0 1,1 65.99,40 Z" />
+</vector>
