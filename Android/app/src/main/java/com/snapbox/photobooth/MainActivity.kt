@@ -31,6 +31,7 @@ class MainActivity : ComponentActivity() {
         immersive()
 
         booth = Booth(applicationContext, BoothCamera(this, this), lifecycleScope)
+        booth.uploader.start(lifecycleScope)
         setContent { BoothApp(booth, requestPermissions = ::askPermissions, exit = ::finishAndRemoveTask) }
 
         askPermissions()

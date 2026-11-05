@@ -1,0 +1,604 @@
+[
+  {
+    "backgroundHex" : "#FFFFFF",
+    "border" : {
+      "cornerRadius" : 0.02,
+      "enabled" : false,
+      "inset" : 0.02,
+      "width" : 0.012
+    },
+    "id" : "1B54C6F6-5041-48F3-9308-63AE79C01654",
+    "labelsPerRun" : 1,
+    "name" : "CLASSIC",
+    "offered" : true,
+    "overlays" : [
+      {
+        "behindPhotos" : false,
+        "dither" : false,
+        "file" : "@rule",
+        "id" : "2EC00F2A-A211-4BF8-99FF-4D0306AD84B5",
+        "inverted" : false,
+        "opacity" : 1,
+        "rect" : {
+          "h" : 0.0033333333333333335,
+          "w" : 0.92,
+          "x" : 0.04,
+          "y" : 0.7566666666666667
+        },
+        "rotation" : 0
+      }
+    ],
+    "paper" : "WAYBILL",
+    "qrBoxes" : [
+      {
+        "id" : "D9BF6250-47B9-4B68-B39E-F5A6970C3584",
+        "rect" : {
+          "h" : 0.12666666666666668,
+          "w" : 0.19,
+          "x" : 0.77,
+          "y" : 0.7666666666666667
+        }
+      }
+    ],
+    "qrOnLastLabelOnly" : true,
+    "slots" : [
+      {
+        "cornerRadius" : 0,
+        "cropMode" : "FILL",
+        "id" : "2F16184D-F141-4DF2-A84E-46B4E016C9A1",
+        "outline" : true,
+        "photoIndex" : 0,
+        "rect" : {
+          "h" : 0.7166666666666667,
+          "w" : 0.92,
+          "x" : 0.04,
+          "y" : 0.02666666666666667
+        },
+        "rotation" : 0
+      }
+    ],
+    "subtitle" : "4×6 WAYBILL",
+    "texts" : [
+      {
+        "align" : "LEFT",
+        "bold" : true,
+        "id" : "2258AE4B-2E9E-4E10-91B4-CA978EE3EA2C",
+        "inverted" : false,
+        "mono" : false,
+        "rect" : {
+          "h" : 0.06666666666666667,
+          "w" : 0.7,
+          "x" : 0.04,
+          "y" : 0.7716666666666666
+        },
+        "rotation" : 0,
+        "text" : "{TITLE}",
+        "tracking" : 0.02
+      },
+      {
+        "align" : "LEFT",
+        "bold" : true,
+        "id" : "370A409F-229C-466F-8783-AE22B95A542F",
+        "inverted" : false,
+        "mono" : true,
+        "rect" : {
+          "h" : 0.028333333333333332,
+          "w" : 0.7,
+          "x" : 0.04,
+          "y" : 0.8466666666666667
+        },
+        "rotation" : 0,
+        "text" : "{FOOTER}",
+        "tracking" : 0.1
+      },
+      {
+        "align" : "LEFT",
+        "bold" : false,
+        "id" : "0F9700D6-EE2A-4372-A46B-3FF52015C77C",
+        "inverted" : false,
+        "mono" : true,
+        "rect" : {
+          "h" : 0.021666666666666667,
+          "w" : 0.7,
+          "x" : 0.04,
+          "y" : 0.8866666666666667
+        },
+        "rotation" : 0,
+        "text" : "● REC  {DATE} {DAY}  {TIME}",
+        "tracking" : 0.12
+      }
+    ]
+  },
+  {
+    "backgroundHex" : "#FFFFFF",
+    "border" : {
+      "cornerRadius" : 0.02,
+      "enabled" : false,
+      "inset" : 0.02,
+      "width" : 0.012
+    },
+    "id" : "DDC8970A-344D-496E-AA68-B89ADFDEBA8B",
+    "labelsPerRun" : 1,
+    "name" : "GRID",
+    "offered" : true,
+    "overlays" : [
+      {
+        "behindPhotos" : false,
+        "dither" : false,
+        "file" : "@rule",
+        "id" : "2EC00F2A-A211-4BF8-99FF-4D0306AD84B5",
+        "inverted" : false,
+        "opacity" : 1,
+        "rect" : {
+          "h" : 0.0033333333333333335,
+          "w" : 0.92,
+          "x" : 0.04,
+          "y" : 0.7566666666666667
+        },
+        "rotation" : 0
+      }
+    ],
+    "paper" : "WAYBILL",
+    "qrBoxes" : [
+      {
+        "id" : "D9BF6250-47B9-4B68-B39E-F5A6970C3584",
+        "rect" : {
+          "h" : 0.12666666666666668,
+          "w" : 0.19,
+          "x" : 0.77,
+          "y" : 0.7666666666666667
+        }
+      }
+    ],
+    "qrOnLastLabelOnly" : true,
+    "slots" : [
+      {
+        "cornerRadius" : 0,
+        "cropMode" : "FILL",
+        "id" : "1EA1C910-0647-490A-9B45-09E819BC73F5",
+        "outline" : true,
+        "photoIndex" : 0,
+        "rect" : {
+          "h" : 0.3516666666666667,
+          "w" : 0.45,
+          "x" : 0.04,
+          "y" : 0.02666666666666667
+        },
+        "rotation" : 0
+      },
+      {
+        "cornerRadius" : 0,
+        "cropMode" : "FILL",
+        "id" : "3A837478-8173-4E8D-976B-C7A64CC20E1E",
+        "outline" : true,
+        "photoIndex" : 1,
+        "rect" : {
+          "h" : 0.3516666666666667,
+          "w" : 0.45,
+          "x" : 0.51,
+          "y" : 0.02666666666666667
+        },
+        "rotation" : 0
+      },
+      {
+        "cornerRadius" : 0,
+        "cropMode" : "FILL",
+        "id" : "0C75C09F-48F9-4EB2-AA5F-D244DCA2E4D5",
+        "outline" : true,
+        "photoIndex" : 2,
+        "rect" : {
+          "h" : 0.3516666666666667,
+          "w" : 0.45,
+          "x" : 0.04,
+          "y" : 0.39166666666666666
+        },
+        "rotation" : 0
+      },
+      {
+        "cornerRadius" : 0,
+        "cropMode" : "FILL",
+        "id" : "3829F81D-17F6-4578-9691-95C9DC03199C",
+        "outline" : true,
+        "photoIndex" : 3,
+        "rect" : {
+          "h" : 0.3516666666666667,
+          "w" : 0.45,
+          "x" : 0.51,
+          "y" : 0.39166666666666666
+        },
+        "rotation" : 0
+      }
+    ],
+    "subtitle" : "4×6 WAYBILL",
+    "texts" : [
+      {
+        "align" : "LEFT",
+        "bold" : true,
+        "id" : "2258AE4B-2E9E-4E10-91B4-CA978EE3EA2C",
+        "inverted" : false,
+        "mono" : false,
+        "rect" : {
+          "h" : 0.06666666666666667,
+          "w" : 0.7,
+          "x" : 0.04,
+          "y" : 0.7716666666666666
+        },
+        "rotation" : 0,
+        "text" : "{TITLE}",
+        "tracking" : 0.02
+      },
+      {
+        "align" : "LEFT",
+        "bold" : true,
+        "id" : "370A409F-229C-466F-8783-AE22B95A542F",
+        "inverted" : false,
+        "mono" : true,
+        "rect" : {
+          "h" : 0.028333333333333332,
+          "w" : 0.7,
+          "x" : 0.04,
+          "y" : 0.8466666666666667
+        },
+        "rotation" : 0,
+        "text" : "{FOOTER}",
+        "tracking" : 0.1
+      },
+      {
+        "align" : "LEFT",
+        "bold" : false,
+        "id" : "0F9700D6-EE2A-4372-A46B-3FF52015C77C",
+        "inverted" : false,
+        "mono" : true,
+        "rect" : {
+          "h" : 0.021666666666666667,
+          "w" : 0.7,
+          "x" : 0.04,
+          "y" : 0.8866666666666667
+        },
+        "rotation" : 0,
+        "text" : "● REC  {DATE} {DAY}  {TIME}",
+        "tracking" : 0.12
+      }
+    ]
+  },
+  {
+    "backgroundHex" : "#FFFFFF",
+    "border" : {
+      "cornerRadius" : 0.02,
+      "enabled" : false,
+      "inset" : 0.02,
+      "width" : 0.012
+    },
+    "id" : "EFB19793-F14B-479D-84F0-8719B95F0E61",
+    "labelsPerRun" : 1,
+    "name" : "STRIP",
+    "offered" : true,
+    "overlays" : [
+      {
+        "behindPhotos" : false,
+        "dither" : false,
+        "file" : "@rule",
+        "id" : "2EC00F2A-A211-4BF8-99FF-4D0306AD84B5",
+        "inverted" : false,
+        "opacity" : 1,
+        "rect" : {
+          "h" : 0.0033333333333333335,
+          "w" : 0.92,
+          "x" : 0.04,
+          "y" : 0.7566666666666667
+        },
+        "rotation" : 0
+      }
+    ],
+    "paper" : "WAYBILL",
+    "qrBoxes" : [
+      {
+        "id" : "D9BF6250-47B9-4B68-B39E-F5A6970C3584",
+        "rect" : {
+          "h" : 0.12666666666666668,
+          "w" : 0.19,
+          "x" : 0.77,
+          "y" : 0.7666666666666667
+        }
+      }
+    ],
+    "qrOnLastLabelOnly" : true,
+    "slots" : [
+      {
+        "cornerRadius" : 0,
+        "cropMode" : "FILL",
+        "id" : "837F1962-4623-4DC0-B4E6-6034F4F2CB77",
+        "outline" : true,
+        "photoIndex" : 0,
+        "rect" : {
+          "h" : 0.23,
+          "w" : 0.92,
+          "x" : 0.04,
+          "y" : 0.02666666666666667
+        },
+        "rotation" : 0
+      },
+      {
+        "cornerRadius" : 0,
+        "cropMode" : "FILL",
+        "id" : "F35768D7-7BB8-436C-8287-33D0885E9FF7",
+        "outline" : true,
+        "photoIndex" : 1,
+        "rect" : {
+          "h" : 0.23,
+          "w" : 0.92,
+          "x" : 0.04,
+          "y" : 0.27
+        },
+        "rotation" : 0
+      },
+      {
+        "cornerRadius" : 0,
+        "cropMode" : "FILL",
+        "id" : "675196B0-4A25-49F0-9E0E-9C4BD56BD78A",
+        "outline" : true,
+        "photoIndex" : 2,
+        "rect" : {
+          "h" : 0.23,
+          "w" : 0.92,
+          "x" : 0.04,
+          "y" : 0.5133333333333333
+        },
+        "rotation" : 0
+      }
+    ],
+    "subtitle" : "4×6 WAYBILL",
+    "texts" : [
+      {
+        "align" : "LEFT",
+        "bold" : true,
+        "id" : "2258AE4B-2E9E-4E10-91B4-CA978EE3EA2C",
+        "inverted" : false,
+        "mono" : false,
+        "rect" : {
+          "h" : 0.06666666666666667,
+          "w" : 0.7,
+          "x" : 0.04,
+          "y" : 0.7716666666666666
+        },
+        "rotation" : 0,
+        "text" : "{TITLE}",
+        "tracking" : 0.02
+      },
+      {
+        "align" : "LEFT",
+        "bold" : true,
+        "id" : "370A409F-229C-466F-8783-AE22B95A542F",
+        "inverted" : false,
+        "mono" : true,
+        "rect" : {
+          "h" : 0.028333333333333332,
+          "w" : 0.7,
+          "x" : 0.04,
+          "y" : 0.8466666666666667
+        },
+        "rotation" : 0,
+        "text" : "{FOOTER}",
+        "tracking" : 0.1
+      },
+      {
+        "align" : "LEFT",
+        "bold" : false,
+        "id" : "0F9700D6-EE2A-4372-A46B-3FF52015C77C",
+        "inverted" : false,
+        "mono" : true,
+        "rect" : {
+          "h" : 0.021666666666666667,
+          "w" : 0.7,
+          "x" : 0.04,
+          "y" : 0.8866666666666667
+        },
+        "rotation" : 0,
+        "text" : "● REC  {DATE} {DAY}  {TIME}",
+        "tracking" : 0.12
+      }
+    ]
+  },
+  {
+    "backgroundHex" : "#FFFFFF",
+    "border" : {
+      "cornerRadius" : 0.02,
+      "enabled" : false,
+      "inset" : 0.02,
+      "width" : 0.012
+    },
+    "id" : "B41C356B-D4B4-4CA2-A331-AE00AFAFEE2A",
+    "labelsPerRun" : 4,
+    "name" : "STICKER STRIP",
+    "offered" : true,
+    "overlays" : [
+
+    ],
+    "paper" : "STICKER",
+    "qrBoxes" : [
+      {
+        "id" : "82DEDCCB-DC91-4A48-9DE6-54B4589EFB5B",
+        "rect" : {
+          "h" : 0.35,
+          "w" : 0.28,
+          "x" : 0.69,
+          "y" : 0.65
+        }
+      }
+    ],
+    "qrOnLastLabelOnly" : true,
+    "slots" : [
+      {
+        "cornerRadius" : 0,
+        "cropMode" : "FILL",
+        "id" : "C73B691A-C857-4FB5-BE26-72A1F66F97FA",
+        "outline" : true,
+        "photoIndex" : 0,
+        "rect" : {
+          "h" : 0.6125,
+          "w" : 0.94,
+          "x" : 0.03,
+          "y" : 0.0375
+        },
+        "rotation" : 0
+      }
+    ],
+    "subtitle" : "4 × 50×40 STICKERS",
+    "texts" : [
+      {
+        "align" : "LEFT",
+        "bold" : true,
+        "id" : "999A69D7-897C-404E-935D-B557C9AC0CC4",
+        "inverted" : false,
+        "mono" : false,
+        "rect" : {
+          "h" : 0.125,
+          "w" : 0.63,
+          "x" : 0.03,
+          "y" : 0.69375
+        },
+        "rotation" : 0,
+        "text" : "{TITLE}",
+        "tracking" : 0.02
+      },
+      {
+        "align" : "LEFT",
+        "bold" : true,
+        "id" : "C0074398-D2AB-419D-BAB2-5FDE8433E5D6",
+        "inverted" : false,
+        "mono" : true,
+        "rect" : {
+          "h" : 0.0625,
+          "w" : 0.63,
+          "x" : 0.03,
+          "y" : 0.85
+        },
+        "rotation" : 0,
+        "text" : "{DATE}  #{N}\/{OF}",
+        "tracking" : 0.1
+      }
+    ]
+  },
+  {
+    "backgroundHex" : "#FFFFFF",
+    "border" : {
+      "cornerRadius" : 0.02,
+      "enabled" : false,
+      "inset" : 0.02,
+      "width" : 0.012
+    },
+    "id" : "4F60AE0D-329B-45FF-81D6-EFA28DCA31D0",
+    "labelsPerRun" : 1,
+    "name" : "MINI STRIP",
+    "offered" : false,
+    "overlays" : [
+
+    ],
+    "paper" : "STICKER",
+    "qrBoxes" : [
+      {
+        "id" : "76C38CDB-0C5D-4C5E-AD33-20423169B4EB",
+        "rect" : {
+          "h" : 0.35,
+          "w" : 0.28,
+          "x" : 0.695,
+          "y" : 0.65
+        }
+      }
+    ],
+    "qrOnLastLabelOnly" : true,
+    "slots" : [
+      {
+        "cornerRadius" : 0,
+        "cropMode" : "FILL",
+        "id" : "C7460299-9E5F-4505-843E-D15615155704",
+        "outline" : true,
+        "photoIndex" : 0,
+        "rect" : {
+          "h" : 0.6,
+          "w" : 0.225,
+          "x" : 0.025,
+          "y" : 0.03125
+        },
+        "rotation" : 0
+      },
+      {
+        "cornerRadius" : 0,
+        "cropMode" : "FILL",
+        "id" : "DFF051FB-8657-46DE-96A5-5107FB245CD6",
+        "outline" : true,
+        "photoIndex" : 1,
+        "rect" : {
+          "h" : 0.6,
+          "w" : 0.225,
+          "x" : 0.265,
+          "y" : 0.03125
+        },
+        "rotation" : 0
+      },
+      {
+        "cornerRadius" : 0,
+        "cropMode" : "FILL",
+        "id" : "E43023C9-C9B2-4408-8887-A06B0AD64943",
+        "outline" : true,
+        "photoIndex" : 2,
+        "rect" : {
+          "h" : 0.6,
+          "w" : 0.225,
+          "x" : 0.505,
+          "y" : 0.03125
+        },
+        "rotation" : 0
+      },
+      {
+        "cornerRadius" : 0,
+        "cropMode" : "FILL",
+        "id" : "BB59F8AB-7115-4A9C-9D4B-790AC764EA4D",
+        "outline" : true,
+        "photoIndex" : 3,
+        "rect" : {
+          "h" : 0.6,
+          "w" : 0.225,
+          "x" : 0.745,
+          "y" : 0.03125
+        },
+        "rotation" : 0
+      }
+    ],
+    "subtitle" : "50×40 STICKER",
+    "texts" : [
+      {
+        "align" : "LEFT",
+        "bold" : true,
+        "id" : "60E79D7A-B71E-49E4-83AA-072EE64EE615",
+        "inverted" : false,
+        "mono" : false,
+        "rect" : {
+          "h" : 0.125,
+          "w" : 0.65,
+          "x" : 0.025,
+          "y" : 0.69375
+        },
+        "rotation" : 0,
+        "text" : "{TITLE}",
+        "tracking" : 0.04
+      },
+      {
+        "align" : "LEFT",
+        "bold" : true,
+        "id" : "4981EFD1-1112-42C2-82B8-637194273C25",
+        "inverted" : false,
+        "mono" : true,
+        "rect" : {
+          "h" : 0.0625,
+          "w" : 0.65,
+          "x" : 0.025,
+          "y" : 0.85
+        },
+        "rotation" : 0,
+        "text" : "{DATE}",
+        "tracking" : 0.12
+      }
+    ]
+  }
+]

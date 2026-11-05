@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,8 +85,10 @@ fun BoothApp(booth: Booth, requestPermissions: () -> Unit, exit: () -> Unit) {
         }
 
         // Dialled back while a guest is framing, so they can see whether they are in the shot.
-        val framing = phase is Phase.Shooting
-        CrtOverlay(scanlineAlpha = if (framing) 0.10f else 0.22f, vignette = if (framing) 0.30f else 0.55f)
+        // Dialled back wherever the guest is looking at themselves: the start
+        // screen is a mirror first and a title card second.
+        val mirror = phase is Phase.Shooting || phase == Phase.Idle
+        CrtOverlay(scanlineAlpha = if (mirror) 0.08f else 0.22f, vignette = if (mirror) 0.22f else 0.55f)
 
         // Setup hides behind a long press on the top-right corner.
         Box(
@@ -103,10 +106,9 @@ fun BoothApp(booth: Booth, requestPermissions: () -> Unit, exit: () -> Unit) {
 // MARK: - Idle
 
 @Composable
-private fun IdleScreen(booth: Booth) {
+private fun IdleScreen(booth: Booth) = CompositionLocalProvider(LocalOverPicture provides true) {
     Box(
         Modifier.fillMaxSize()
-            .background(Vhs.black.copy(alpha = 0.86f))
             .clickable(remember { MutableInteractionSource() }, null) { booth.start() },
     ) {
         OsdFrame(booth, "CAPTURE MODE", "${booth.layouts.size} FORMATS", "SNPBX-TAB")
@@ -151,8 +153,10 @@ private fun PulsingText(text: String, size: Float) {
 @Composable
 private fun ChooseScreen(booth: Booth) {
     val choices = booth.layouts
-    val thumbs by produceState<Map<PrintLayout, Bitmap>>(emptyMap(), booth.settings) {
-        value = withContext(Dispatchers.Default) { choices.associateWith { SheetRenderer.preview(it, booth.settings) } }
+    val thumbs by produceState<Map<String, Bitmap>>(emptyMap(), booth.settings, booth.templates) {
+        value = withContext(Dispatchers.Default) {
+            choices.associate { it.id to Renderer.preview(it, booth.settings, booth.branding) }
+        }
     }
     Box(Modifier.fillMaxSize().background(Vhs.black.copy(alpha = 0.93f))) {
         OsdFrame(booth, "MENU", "SELECT", "FORMAT")
@@ -162,7 +166,7 @@ private fun ChooseScreen(booth: Booth) {
             VhsText("TAP A FORMAT TO BEGIN", 17f, color = Vhs.amber)
             Spacer(Modifier.height(u(34f)))
             Row(horizontalArrangement = Arrangement.spacedBy(u(if (choices.size > 3) 22f else 36f)), verticalAlignment = Alignment.Bottom) {
-                choices.forEach { l -> FormatCard(l, thumbs[l], compact = choices.size > 3) { booth.choose(l) } }
+                choices.forEach { l -> FormatCard(l, thumbs[l.id], compact = choices.size > 3) { booth.choose(l) } }
             }
             Spacer(Modifier.weight(1f))
             OsdButton("◀ BACK", size = 18f, padV = 12f) { booth.finish() }
@@ -171,7 +175,7 @@ private fun ChooseScreen(booth: Booth) {
 }
 
 @Composable
-private fun FormatCard(l: PrintLayout, thumb: Bitmap?, compact: Boolean, onClick: () -> Unit) {
+private fun FormatCard(l: PrintTemplate, thumb: Bitmap?, compact: Boolean, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val w = if (compact) 238f else 300f
     Column(
@@ -186,11 +190,11 @@ private fun FormatCard(l: PrintLayout, thumb: Bitmap?, compact: Boolean, onClick
             if (thumb != null) PaperImage(thumb, maxWidth, maxHeight)
         }
         Spacer(Modifier.height(u(18f)))
-        VhsText(l.title, 30f)
+        VhsText(l.name, if (l.name.length > 9) 22f else 30f)
         Spacer(Modifier.height(u(6f)))
-        VhsText(l.subtitle, 16f, color = Vhs.amber)
+        VhsText(l.shotsLabel, 16f, color = Vhs.amber)
         Spacer(Modifier.height(u(4f)))
-        VhsText(l.paper.label, 13f, color = Vhs.dim, fringe = false)
+        VhsText(l.label, 13f, color = Vhs.dim, fringe = false)
     }
 }
 
@@ -212,7 +216,8 @@ fun PaperImage(sheet: Bitmap, maxW: androidx.compose.ui.unit.Dp, maxH: androidx.
 
 @Composable
 private fun ShootScreen(booth: Booth, p: Phase.Shooting) {
-    val aspect = booth.layout.slots[p.shot - 1].aspect
+    val t = booth.template
+    val aspect = t.slotForShot(p.shot - 1)?.let(t::physicalAspect) ?: 1f
     Box(Modifier.fillMaxSize()) {
         if (p is Phase.Captured) {
             Box(Modifier.fillMaxSize().background(Vhs.black))
@@ -250,7 +255,7 @@ private fun ShootScreen(booth: Booth, p: Phase.Shooting) {
         }
 
         val mode = if (p is Phase.Captured) "REVIEW" else "REC"
-        OsdFrame(booth, mode, "PHOTO ${p.shot}/${p.of}", "${booth.layout.title} · ${booth.layout.paper.label}", recording = true)
+        OsdFrame(booth, mode, "PHOTO ${p.shot}/${p.of}", "${booth.template.name} · ${booth.template.label}", recording = true)
 
         if (p is Phase.Countdown) {
             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -273,11 +278,11 @@ private fun Float.dp() = androidx.compose.ui.unit.Dp(this)
 @Composable
 private fun DevelopingScreen(booth: Booth) {
     Box(Modifier.fillMaxSize().background(Vhs.black)) {
-        OsdFrame(booth, "PLAY ▶", "${booth.layout.shots} SHOT", booth.layout.paper.label)
+        OsdFrame(booth, "PLAY ▶", booth.template.shotsLabel, booth.template.label)
         Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
             PulsingText("DEVELOPING", 54f)
             Spacer(Modifier.height(u(14f)))
-            VhsText("PREPARING YOUR ${booth.layout.paper.label}", 18f, color = Vhs.amber)
+            VhsText("PREPARING YOUR ${booth.template.label}", 18f, color = Vhs.amber)
         }
     }
 }
@@ -287,7 +292,7 @@ private fun DevelopingScreen(booth: Booth) {
 @Composable
 private fun PrintScreen(booth: Booth, sheet: Bitmap, p: Phase) {
     Box(Modifier.fillMaxSize().background(Vhs.black.copy(alpha = 0.96f))) {
-        OsdFrame(booth, "PLAY ▶", "${booth.layout.shots} SHOT", booth.layout.paper.label, recording = p is Phase.Printing)
+        OsdFrame(booth, "PLAY ▶", booth.template.shotsLabel, booth.template.label, recording = p is Phase.Printing)
         Row(
             Modifier.fillMaxSize().padding(start = u(150f), end = u(120f), top = u(70f), bottom = u(70f)),
             verticalAlignment = Alignment.CenterVertically,
@@ -302,7 +307,7 @@ private fun PrintScreen(booth: Booth, sheet: Bitmap, p: Phase) {
                     is Phase.Printing -> {
                         PulsingText("PRINTING", 50f)
                         VhsText("SENDING TO ${Printers.describe(booth.settings)}", 15f, color = Vhs.dim)
-                        VhsText("${booth.copies} × ${booth.layout.paper.label}", 18f, color = Vhs.amber)
+                        VhsText("${booth.copies} × ${booth.template.label}", 18f, color = Vhs.amber)
                     }
                     is Phase.Done -> if (p.ok) {
                         VhsText("TAKE YOUR PRINT", 40f, color = Vhs.ok)
@@ -310,6 +315,7 @@ private fun PrintScreen(booth: Booth, sheet: Bitmap, p: Phase) {
                         Spacer(Modifier.height(u(10f)))
                         OsdButton("● PRINT ANOTHER", Modifier.fillMaxWidth(), dot = null) { booth.print() }
                         OsdButton("✓ FINISH", Modifier.fillMaxWidth(), color = Vhs.ok) { booth.finish() }
+                        DigitalCopyCard(booth)
                     } else {
                         VhsText("PRINT FAILED", 40f, color = Vhs.rec)
                         VhsText(p.message.ifEmpty { "PRINTER DID NOT ANSWER" }, 15f, color = Vhs.amber, fringe = false)
@@ -328,7 +334,7 @@ private fun PrintScreen(booth: Booth, sheet: Bitmap, p: Phase) {
 @Composable
 private fun ReviewControls(booth: Booth) {
     VhsText("YOUR PRINT", 40f)
-    VhsText("${booth.layout.title} · ${booth.layout.paper.label}", 16f, color = Vhs.amber)
+    VhsText("${booth.template.name} · ${booth.template.label}", 16f, color = Vhs.amber)
     Spacer(Modifier.height(u(6f)))
     if (booth.settings.maxCopies > 1) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -344,4 +350,23 @@ private fun ReviewControls(booth: Booth) {
     OsdButton("PRINT", Modifier.fillMaxWidth(), color = Vhs.rec, size = 34f, dot = Vhs.rec, padV = 26f) { booth.print() }
     OsdButton("↺ RETAKE", Modifier.fillMaxWidth()) { booth.retake() }
     OsdButton("✕ NO PRINT, FINISH", Modifier.fillMaxWidth(), color = Vhs.dim, size = 17f) { booth.finish() }
+    DigitalCopyCard(booth)
+}
+
+/** The same code that is on the print, for a guest who would rather scan the screen. */
+@Composable
+private fun DigitalCopyCard(booth: Booth) {
+    val link = booth.sessionLink ?: return
+    if (!booth.settings.showQR) return
+    val qr = remember(link) { Qr.bitmap(link, 300) } ?: return
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Image(qr.asImageBitmap(), null, Modifier.size(u(128f)), filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
+        Spacer(Modifier.width(u(18f)))
+        Column {
+            VhsText("SCAN FOR YOUR", 15f, color = Vhs.amber)
+            VhsText("DIGITAL COPY", 22f)
+            Spacer(Modifier.height(u(4f)))
+            VhsText("IT ARRIVES WHEN THE BOOTH UPLOADS", 11f, color = Vhs.dim, fringe = false)
+        }
+    }
 }

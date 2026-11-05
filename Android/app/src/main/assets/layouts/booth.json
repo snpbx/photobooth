@@ -1,0 +1,21 @@
+{
+  "cloudinaryCloud" : "wdhofaeh",
+  "cloudinaryFolder" : "booth-tablet",
+  "cloudinaryPreset" : "photobooth",
+  "eventTitle" : "SNAPBOX",
+  "footer" : "#SNAPBOX PHOTOBOOTH",
+  "gifSeconds" : 0.4,
+  "instagramHandle" : "snpbx",
+  "pagesBranch" : "main",
+  "pagesOwner" : "snpbx",
+  "pagesPath" : "t",
+  "pagesRepo" : "photos",
+  "pagesToken" : "",
+  "retentionDays" : 14,
+  "siteBase" : "https:\/\/snpbx.github.io\/photos",
+  "siteTitle" : "SnapBox",
+  "tagline" : "SAY CHEESE",
+  "uploadEnabled" : true,
+  "uploadOriginals" : false,
+  "videoHold" : 0.8
+}

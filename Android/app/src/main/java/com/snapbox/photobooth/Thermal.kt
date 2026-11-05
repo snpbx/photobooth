@@ -2,6 +2,7 @@ package com.snapbox.photobooth
 
 import android.graphics.Bitmap
 import java.io.ByteArrayOutputStream
+import kotlin.math.roundToInt
 import kotlin.math.pow
 
 /**
@@ -141,42 +142,116 @@ object Thermal {
 
 /** The two dialects a thermal label printer is likely to speak. */
 object PrinterJob {
-    fun encode(sheet: Bitmap, paper: Paper, copies: Int, s: BoothSettings): ByteArray = when (s.language) {
-        Language.TSPL -> tspl(sheet, paper, copies, s)
-        Language.ESCPOS -> escpos(sheet, copies, s)
+    fun encode(sheet: Bitmap, paper: Paper, copies: Int, s: BoothSettings): ByteArray =
+        encode(listOf(sheet), paper, copies, s)
+
+    /**
+     * A run of labels — one for most layouts, four for a sticker strip. A copy
+     * is the whole run again, so a strip comes out in order every time rather
+     * than as four of the first frame followed by four of the second.
+     */
+    fun encode(labels: List<Bitmap>, paper: Paper, copies: Int, s: BoothSettings): ByteArray = when (s.language) {
+        Language.TSPL -> tspl(labels, paper, copies, s)
+        Language.ESCPOS -> escpos(labels, paper, copies, s)
     }
 
     /**
-     * TSPL: describe the label, clear the buffer, send the picture as one BITMAP
-     * and print it. In a TSPL bitmap a 0 bit burns a dot, so black is zero.
+     * TSPL: describe the label once, then for each one clear the buffer, send the
+     * picture as a BITMAP and print it. In a TSPL bitmap a 0 bit burns a dot.
+     *
+     * The paper's shift moves the picture across and down the head. The label is
+     * declared wide enough to reach the shifted picture's far edge, because some
+     * printers clip everything outside SIZE — a 50 mm sticker centred on a 4″
+     * head starts 27 mm in, and a 50 mm SIZE would cut it off entirely. A
+     * negative shift crops the picture's own edge instead.
      */
-    private fun tspl(sheet: Bitmap, paper: Paper, copies: Int, s: BoothSettings): ByteArray {
-        val (bpr, data) = Thermal.pack(sheet, blackIsOne = false)
+    private fun tspl(labels: List<Bitmap>, paper: Paper, copies: Int, s: BoothSettings): ByteArray {
+        val t = s.tune(paper)
+        val dx = (t.shiftX * DOTS_PER_MM).roundToInt()
+        val dy = (t.shiftY * DOTS_PER_MM).roundToInt()
+        val packed = labels.map { val b = cropNegative(it, dx, dy); Thermal.pack(b, blackIsOne = false) to b.height }
         val out = ByteArrayOutputStream()
         fun cmd(line: String) = out.write("$line\r\n".toByteArray(Charsets.US_ASCII))
-        cmd("SIZE ${paper.widthMm} mm,${paper.heightMm} mm")
-        cmd("GAP ${s.gapMm} mm,0 mm")
-        cmd("DIRECTION ${if (s.flip) 0 else 1},0")
-        cmd("REFERENCE ${s.offsetXmm * DOTS_PER_MM},${s.offsetYmm * DOTS_PER_MM}")
-        cmd("OFFSET 0 mm")
+        header(::cmd, paper, s)
         cmd("DENSITY ${s.density.coerceIn(0, 15)}")
         cmd("SET TEAR ON")
-        cmd("CLS")
-        out.write("BITMAP 0,0,$bpr,${sheet.height},0,".toByteArray(Charsets.US_ASCII))
-        out.write(data)
-        out.write("\r\n".toByteArray(Charsets.US_ASCII))
-        cmd("PRINT 1,${copies.coerceAtLeast(1)}")
+        repeat(copies.coerceAtLeast(1)) {
+            for ((p, height) in packed) {
+                val (bpr, data) = p
+                cmd("CLS")
+                out.write("BITMAP ${maxOf(0, dx)},${maxOf(0, dy)},$bpr,$height,0,".toByteArray(Charsets.US_ASCII))
+                out.write(data)
+                out.write("\r\n".toByteArray(Charsets.US_ASCII))
+                cmd("PRINT 1,1")
+            }
+        }
         return out.toByteArray()
     }
 
+    private fun header(cmd: (String) -> Unit, paper: Paper, s: BoothSettings) {
+        val t = s.tune(paper)
+        cmd("SIZE ${mm(paper.widthMm + maxOf(0f, t.shiftX))} mm,${paper.heightMm} mm")
+        cmd("GAP ${mm(t.gapMm)} mm,0 mm")
+        cmd("DIRECTION ${if (t.flip) 0 else 1},0")
+        cmd("REFERENCE 0,0")
+        cmd("OFFSET 0 mm")
+    }
+
+    /**
+     * Has the printer measure the gap between labels itself, then feed to the
+     * start of the next one. After loading a new roll, this is what lines the
+     * picture up with the label from top to bottom.
+     */
+    fun findGap(paper: Paper, s: BoothSettings): ByteArray = when (s.language) {
+        Language.TSPL -> {
+            val out = ByteArrayOutputStream()
+            fun cmd(line: String) = out.write("$line\r\n".toByteArray(Charsets.US_ASCII))
+            header(::cmd, paper, s)
+            cmd("GAPDETECT")
+            cmd("HOME")
+            out.toByteArray()
+        }
+        Language.ESCPOS -> byteArrayOf(0x1D, 0x0C)
+    }
+
+    private fun mm(v: Float) = if (v == v.toInt().toFloat()) "${v.toInt()}" else "%.1f".format(java.util.Locale.US, v)
+
+    /** The part of a picture still on the paper after a shift up or to the left. */
+    private fun cropNegative(b: Bitmap, dx: Int, dy: Int): Bitmap {
+        val cx = maxOf(0, -dx).coerceAtMost(b.width - 8)
+        val cy = maxOf(0, -dy).coerceAtMost(b.height - 8)
+        return if (cx == 0 && cy == 0) b else Bitmap.createBitmap(b, cx, cy, b.width - cx, b.height - cy)
+    }
+
+    /** A shift to the right or down, as white margin — ESC/POS has no coordinates. */
+    private fun padPositive(b: Bitmap, dx: Int, dy: Int): Bitmap {
+        val px = maxOf(0, dx)
+        val py = maxOf(0, dy)
+        if (px == 0 && py == 0) return b
+        val out = Bitmap.createBitmap(b.width + px, b.height + py, Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(out)
+        c.drawColor(android.graphics.Color.WHITE)
+        c.drawBitmap(b, px.toFloat(), py.toFloat(), null)
+        return out
+    }
+
     /** ESC/POS raster (GS v 0), sent in bands so a small printer buffer is never overrun. */
-    private fun escpos(sheet: Bitmap, copies: Int, s: BoothSettings): ByteArray {
-        val (bpr, data) = Thermal.pack(sheet, blackIsOne = true, rotate180 = s.flip)
-        val h = sheet.height
+    private fun escpos(labels: List<Bitmap>, paper: Paper, copies: Int, s: BoothSettings): ByteArray {
         val out = ByteArrayOutputStream()
-        repeat(copies.coerceAtLeast(1)) {
+        val t = s.tune(paper)
+        val dx = (t.shiftX * DOTS_PER_MM).roundToInt()
+        val dy = (t.shiftY * DOTS_PER_MM).roundToInt()
+        val placed = labels.map { padPositive(cropNegative(it, dx, dy), dx, dy) }
+        repeat(copies.coerceAtLeast(1)) { for (sheet in placed) escposLabel(out, sheet, t.flip) }
+        return out.toByteArray()
+    }
+
+    private fun escposLabel(out: ByteArrayOutputStream, sheet: Bitmap, flip: Boolean) {
+        val (bpr, data) = Thermal.pack(sheet, blackIsOne = true, rotate180 = flip)
+        val h = sheet.height
+        run {
             out.write(byteArrayOf(0x1B, 0x40))                    // ESC @  initialise
-            out.write(byteArrayOf(0x1B, 0x61, 0x01))              // ESC a 1 centre
+            out.write(byteArrayOf(0x1B, 0x61, 0x00))              // ESC a 0 left: the paper's shift places it
             var y = 0
             while (y < h) {
                 val rows = minOf(128, h - y)
@@ -189,6 +264,5 @@ object PrinterJob {
             out.write(byteArrayOf(0x1B, 0x64, 0x03))              // ESC d 3  feed to the tear bar
             out.write(byteArrayOf(0x1D, 0x0C))                    // GS FF  next label, ignored if not a label printer
         }
-        return out.toByteArray()
     }
 }

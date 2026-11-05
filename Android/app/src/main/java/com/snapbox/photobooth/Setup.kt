@@ -50,6 +50,13 @@ fun SetupScreen(booth: Booth, onClose: () -> Unit, requestPermissions: () -> Uni
     fun set(n: BoothSettings) = booth.update(n)
     var status by remember { mutableStateOf("") }
     var refresh by remember { mutableIntStateOf(0) }
+    var editing by remember { mutableStateOf<PrintTemplate?>(null) }
+    var siteStatus by remember { mutableStateOf("") }
+
+    editing?.let { t ->
+        LayoutEditor(booth, t, onClose = { editing = null })
+        return
+    }
 
     Box(
         Modifier.fillMaxSize().background(Vhs.field)
@@ -117,36 +124,66 @@ fun SetupScreen(booth: Booth, onClose: () -> Unit, requestPermissions: () -> Uni
                 Stepper("DARKNESS", s.density, 0..15) { set(s.copy(density = it)) }
                 Stepper("PHOTO BRIGHTNESS", s.brightness, -4..4) { set(s.copy(brightness = it)) }
                 Choice("DITHER", Dither.entries, s.dither, { it.label }) { set(s.copy(dither = it)) }
-                Stepper("LABEL GAP MM", s.gapMm, 0..10) { set(s.copy(gapMm = it)) }
-                Stepper("SHIFT RIGHT MM", s.offsetXmm, 0..20) { set(s.copy(offsetXmm = it)) }
-                Stepper("SHIFT DOWN MM", s.offsetYmm, 0..20) { set(s.copy(offsetYmm = it)) }
-                Toggle("ROTATE 180°", s.flip) { set(s.copy(flip = it)) }
-                Line("TEST PRINT") {
+            }
+
+            AlignmentSection(booth)
+
+            LayoutLibrary(booth) { editing = it }
+
+            Section("DIGITAL COPY") {
+                VhsText("AS ON THE MAC BOOTH: PHOTOGRAPHS ON CLOUDINARY, A PAGE PER SESSION ON GITHUB PAGES, AND A CODE ON THE PRINT THAT OPENS IT. EITHER ONE ALONE WORKS TOO.",
+                    13f, color = Vhs.dim, fringe = false)
+                Toggle("UPLOAD SESSIONS", s.uploadEnabled) { set(s.copy(uploadEnabled = it)); booth.uploader.nudge() }
+                Field("CLOUDINARY CLOUD NAME", s.cloudinaryCloud) { set(s.copy(cloudinaryCloud = it.trim())) }
+                Field("UNSIGNED UPLOAD PRESET", s.cloudinaryPreset) { set(s.copy(cloudinaryPreset = it.trim())) }
+                Field("CLOUDINARY FOLDER", s.cloudinaryFolder) { set(s.copy(cloudinaryFolder = it.trim())) }
+                Field("GITHUB OWNER", s.pagesOwner) { set(s.copy(pagesOwner = it.trim())) }
+                Field("GITHUB REPOSITORY", s.pagesRepo) { set(s.copy(pagesRepo = it.trim())) }
+                Field("BRANCH", s.pagesBranch) { set(s.copy(pagesBranch = it.trim())) }
+                Field("GITHUB TOKEN", s.pagesToken, KeyboardType.Password) { set(s.copy(pagesToken = it.trim())) }
+                Field("SITE ADDRESS (OPTIONAL)", s.siteBase, KeyboardType.Uri) { set(s.copy(siteBase = it.trim())) }
+                Field("PAGES FOLDER ON THE SITE", s.pagesPath) { set(s.copy(pagesPath = it.trim())) }
+                Line("") {
+                    VhsText("CODES OPEN " + (GalleryLinks.sessionUrl(s.copy(uploadEnabled = true), "<token>") ?: "— NOTHING SET UP YET"),
+                        13f, color = Vhs.amber, fringe = false)
+                }
+                Field("SITE TITLE", s.siteTitle) { set(s.copy(siteTitle = it)) }
+                Field("INSTAGRAM TO FOLLOW", s.instagramHandle) { set(s.copy(instagramHandle = it.trim())) }
+                Field("FOOTER LINK", s.brandLink, KeyboardType.Uri) { set(s.copy(brandLink = it.trim())) }
+                Stepper("DAYS PHOTOS STAY UP (NOTICE)", s.retentionDays, 0..90) { set(s.copy(retentionDays = it)) }
+                Toggle("UPLOAD THE PHOTOGRAPHS", s.uploadOriginals) { set(s.copy(uploadOriginals = it)) }
+                Toggle("UPLOAD THE PRINT", s.uploadPrint) { set(s.copy(uploadPrint = it)) }
+                Toggle("MAKE A GIF", s.makeGif) { set(s.copy(makeGif = it)) }
+                Toggle("UPLOAD THE GIF", s.uploadGif) { set(s.copy(uploadGif = it)) }
+                Toggle("MAKE A SHORT VIDEO", s.makeVideo) { set(s.copy(makeVideo = it)) }
+                Toggle("UPLOAD THE VIDEO", s.uploadVideo) { set(s.copy(uploadVideo = it)) }
+                Line("QUEUE") {
                     Row(horizontalArrangement = Arrangement.spacedBy(u(10f)), verticalAlignment = Alignment.CenterVertically) {
-                        Paper.entries.forEach { paper ->
-                            Chip(paper.label, false) {
-                                status = "SENDING…"
-                                scope.launch { status = booth.testPrint(paper) }
-                            }
-                        }
-                        VhsText(status, 14f, color = if (status.startsWith("FAILED")) Vhs.rec else Vhs.ok, fringe = false)
+                        VhsText("${booth.uploader.pending} WAITING · ${booth.uploader.status}", 14f, color = Vhs.phosphor, fringe = false)
+                        Chip("UPLOAD NOW", false) { booth.uploader.nudge() }
                     }
+                }
+                booth.uploader.lastError?.let { Line("LAST ERROR") { VhsText(it, 13f, color = Vhs.rec, fringe = false) } }
+                Line("CHECK") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(u(10f)), verticalAlignment = Alignment.CenterVertically) {
+                        Chip("TEST CONNECTION", false) { siteStatus = "CHECKING…"; scope.launch { siteStatus = booth.uploader.test(booth.settings) } }
+                        Chip("SET UP SITE", false) { siteStatus = "WRITING…"; scope.launch { siteStatus = booth.uploader.setUpSite(booth.settings) } }
+                    }
+                }
+                if (siteStatus.isNotEmpty()) Line("") {
+                    VhsText(siteStatus, 13f, color = if (siteStatus.startsWith("FAILED")) Vhs.rec else Vhs.ok, fringe = false)
                 }
             }
 
+            Section("GUEST CODE") {
+                Toggle("PRINT THE CODE", s.printQR) { set(s.copy(printQR = it)) }
+                Toggle("SHOW IT ON SCREEN", s.showQR) { set(s.copy(showQR = it)) }
+                Choice("IT OPENS", QRTarget.entries, s.qrTarget, { it.label }) { set(s.copy(qrTarget = it)) }
+                if (s.qrTarget == QRTarget.CUSTOM) Field("MY LINK", s.customQRLink, KeyboardType.Uri) { set(s.copy(customQRLink = it.trim())) }
+                VhsText("WHERE THE CODE SITS IS PART OF EACH LAYOUT — MOVE IT IN THE LAYOUT EDITOR.", 13f, color = Vhs.dim, fringe = false)
+            }
+
             Section("SESSION") {
-                Line("FORMATS OFFERED") {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(u(10f)), verticalArrangement = Arrangement.spacedBy(u(10f))) {
-                        PrintLayout.entries.forEach { l ->
-                            val on = l.id in s.enabledLayouts
-                            val name = if (l.paper == Paper.STICKER) l.paper.label else "${l.paper.label} ${l.title}"
-                            Chip(name, on) {
-                                val next = if (on) s.enabledLayouts - l.id else s.enabledLayouts + l.id
-                                if (next.isNotEmpty()) set(s.copy(enabledLayouts = next))
-                            }
-                        }
-                    }
-                }
                 Choice("CAMERA", listOf(true, false), s.frontCamera, { if (it) "FRONT" else "BACK" }) { set(s.copy(frontCamera = it)) }
                 Stepper("COUNTDOWN SECONDS", s.countdown, 1..10) { set(s.copy(countdown = it)) }
                 Stepper("MOST COPIES A GUEST MAY ASK FOR", s.maxCopies, 1..10) { set(s.copy(maxCopies = it)) }
@@ -163,7 +200,7 @@ fun SetupScreen(booth: Booth, onClose: () -> Unit, requestPermissions: () -> Uni
 }
 
 @Composable
-private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxWidth().border(u(1.5f), Vhs.dim.copy(alpha = 0.35f)).padding(u(24f)),
         verticalArrangement = Arrangement.spacedBy(u(16f)),
@@ -174,7 +211,7 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
 }
 
 @Composable
-private fun Line(label: String, control: @Composable () -> Unit) {
+internal fun Line(label: String, control: @Composable () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(u(340f))) { VhsText(label, 15f, color = Vhs.dim, fringe = false) }
         Box(Modifier.weight(1f)) { control() }
@@ -182,12 +219,12 @@ private fun Line(label: String, control: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
+internal fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
     OsdButton(text, color = if (selected) Vhs.amber else Vhs.phosphor, size = 15f, selected = selected, padH = 18f, padV = 10f, onClick = onClick)
 }
 
 @Composable
-private fun <T> Choice(label: String, options: List<T>, value: T, name: (T) -> String, onPick: (T) -> Unit) {
+internal fun <T> Choice(label: String, options: List<T>, value: T, name: (T) -> String, onPick: (T) -> Unit) {
     Line(label) {
         Row(horizontalArrangement = Arrangement.spacedBy(u(10f))) {
             options.forEach { o -> Chip(name(o), o == value) { onPick(o) } }
@@ -196,7 +233,7 @@ private fun <T> Choice(label: String, options: List<T>, value: T, name: (T) -> S
 }
 
 @Composable
-private fun Stepper(label: String, value: Int, range: IntRange, onChange: (Int) -> Unit) {
+internal fun Stepper(label: String, value: Int, range: IntRange, onChange: (Int) -> Unit) {
     Line(label) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Chip("−", false) { onChange((value - 1).coerceIn(range)) }
@@ -207,7 +244,7 @@ private fun Stepper(label: String, value: Int, range: IntRange, onChange: (Int) 
 }
 
 @Composable
-private fun Toggle(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
+internal fun Toggle(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
     Line(label) {
         Row(horizontalArrangement = Arrangement.spacedBy(u(10f))) {
             Chip("ON", value) { onChange(true) }
@@ -217,17 +254,86 @@ private fun Toggle(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun Field(label: String, value: String, keyboard: KeyboardType = KeyboardType.Text, onChange: (String) -> Unit) {
+internal fun Field(label: String, value: String, keyboard: KeyboardType = KeyboardType.Text, onChange: (String) -> Unit) {
     Line(label) {
         BasicTextField(
             value = value,
             onValueChange = onChange,
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = keyboard),
+            visualTransformation = if (keyboard == KeyboardType.Password) androidx.compose.ui.text.input.PasswordVisualTransformation()
+            else androidx.compose.ui.text.input.VisualTransformation.None,
             cursorBrush = SolidColor(Vhs.amber),
             textStyle = TextStyle(color = Vhs.phosphor, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = us(18f)),
             modifier = Modifier.fillMaxWidth().border(u(1.5f), Vhs.phosphor.copy(alpha = 0.5f))
                 .background(Vhs.black).padding(horizontal = u(16f), vertical = u(12f)),
         )
+    }
+}
+
+/**
+ * Where each paper lands under the head. A 50 mm sticker roll sits in the middle
+ * of a 4″ printer, so its picture has to start well in from the head's edge;
+ * the calibration label carries millimetre rulers on every side, so whatever is
+ * cut off or left blank can be read straight off it and typed in here.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AlignmentSection(booth: Booth) {
+    val scope = rememberCoroutineScope()
+    val s = booth.settings
+    var paper by remember { mutableStateOf(Paper.STICKER) }
+    var status by remember { mutableStateOf("") }
+    val t = s.tune(paper)
+    fun set(n: PaperTune) = booth.update(s.withTune(paper, n))
+    fun mm(v: Float) = (if (v > 0) "+" else "") + "%.1f".format(java.util.Locale.US, v)
+
+    Section("ALIGNMENT") {
+        Choice("PAPER", Paper.entries, paper, { it.label }) { paper = it; status = "" }
+        VhsText("PRINT THE CALIBRATION LABEL AND READ THE RULERS: IF 3 MM IS MISSING ON THE LEFT, SHIFT RIGHT +3. IF THE PICTURE STARTS PART-WAY DOWN THE LABEL, FIND THE GAP FIRST.",
+            13f, color = Vhs.dim, fringe = false)
+        Line("SHIFT ACROSS") {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u(8f))) {
+                Chip("−1", false) { set(t.copy(shiftX = t.shiftX - 1f)) }
+                Chip("−0.5", false) { set(t.copy(shiftX = t.shiftX - 0.5f)) }
+                Box(Modifier.width(u(150f)), contentAlignment = Alignment.Center) { VhsText("${mm(t.shiftX)} MM", 18f, fringe = false) }
+                Chip("+0.5", false) { set(t.copy(shiftX = t.shiftX + 0.5f)) }
+                Chip("+1", false) { set(t.copy(shiftX = t.shiftX + 1f)) }
+            }
+        }
+        Line("SHIFT DOWN") {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u(8f))) {
+                Chip("−1", false) { set(t.copy(shiftY = t.shiftY - 1f)) }
+                Chip("−0.5", false) { set(t.copy(shiftY = t.shiftY - 0.5f)) }
+                Box(Modifier.width(u(150f)), contentAlignment = Alignment.Center) { VhsText("${mm(t.shiftY)} MM", 18f, fringe = false) }
+                Chip("+0.5", false) { set(t.copy(shiftY = t.shiftY + 0.5f)) }
+                Chip("+1", false) { set(t.copy(shiftY = t.shiftY + 1f)) }
+            }
+        }
+        Line("QUICK PLACE") {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(u(8f)), verticalArrangement = Arrangement.spacedBy(u(8f))) {
+                Chip("CENTRE ON ${s.headMm} MM HEAD", false) { set(t.copy(shiftX = (s.headMm - paper.widthMm) / 2f, shiftY = 0f)) }
+                Chip("LEFT EDGE", false) { set(t.copy(shiftX = 0f, shiftY = 0f)) }
+                Chip("RIGHT EDGE", false) { set(t.copy(shiftX = (s.headMm - paper.widthMm).toFloat(), shiftY = 0f)) }
+            }
+        }
+        Line("GAP BETWEEN LABELS") {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u(8f))) {
+                Chip("−0.5", false) { set(t.copy(gapMm = (t.gapMm - 0.5f).coerceAtLeast(0f))) }
+                Box(Modifier.width(u(100f)), contentAlignment = Alignment.Center) { VhsText("${t.gapMm} MM", 18f, fringe = false) }
+                Chip("+0.5", false) { set(t.copy(gapMm = (t.gapMm + 0.5f).coerceAtMost(12f))) }
+            }
+        }
+        Toggle("ROTATE 180°", t.flip) { set(t.copy(flip = it)) }
+        Stepper("PRINT HEAD WIDTH MM", s.headMm, 48..120) { booth.update(s.copy(headMm = it)) }
+        Line("PRINTER") {
+            Row(horizontalArrangement = Arrangement.spacedBy(u(10f)), verticalAlignment = Alignment.CenterVertically) {
+                Chip("CALIBRATION LABEL", false) { status = "SENDING…"; scope.launch { status = booth.testPrint(paper) } }
+                Chip("FIND THE GAP", false) { status = "SENDING…"; scope.launch { status = booth.findGap(paper) } }
+            }
+        }
+        if (status.isNotEmpty()) Line("") {
+            VhsText(status, 14f, color = if (status.startsWith("FAILED")) Vhs.rec else Vhs.ok, fringe = false)
+        }
     }
 }

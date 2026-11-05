@@ -98,6 +98,12 @@ object Vhs {
  */
 val LocalStage = compositionLocalOf { 1f }
 
+/**
+ * Set over a live picture. With no dark wash behind it, white OSD text needs a
+ * shadow of its own to stay readable against a bright face or a lit wall.
+ */
+val LocalOverPicture = compositionLocalOf { false }
+
 @Composable
 fun u(v: Float): Dp = (v * LocalStage.current).dp
 
@@ -136,7 +142,8 @@ fun VhsText(
     )
     val t = text.uppercase()
     if (!fringe) {
-        BasicText(t, modifier, style.copy(color = color))
+        val shade = if (LocalOverPicture.current) Shadow(Color.Black.copy(alpha = 0.9f), blurRadius = 10f) else null
+        BasicText(t, modifier, style.copy(color = color, shadow = shade))
         return
     }
     val split = u(max(0.6f, size * 0.045f))
@@ -144,7 +151,9 @@ fun VhsText(
     Box(modifier) {
         BasicText(t, Modifier.offset(x = -split).alpha(0.7f), style.copy(color = Vhs.fringeA))
         BasicText(t, Modifier.offset(x = split).alpha(0.7f), style.copy(color = Vhs.fringeB))
-        BasicText(t, style = style.copy(color = color, shadow = Shadow(color.copy(alpha = 0.55f), blurRadius = bloom)))
+        val glow = if (LocalOverPicture.current) Shadow(Color.Black.copy(alpha = 0.9f), Offset(0f, bloom * 0.15f), bloom * 1.6f)
+        else Shadow(color.copy(alpha = 0.55f), blurRadius = bloom)
+        BasicText(t, style = style.copy(color = color, shadow = glow))
     }
 }
 

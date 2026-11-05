@@ -90,7 +90,18 @@ class Booth(private val app: Context, val camera: BoothCamera, private val scope
         private set
     var phase by mutableStateOf<Phase>(Phase.Idle)
         private set
-    var layout by mutableStateOf(PrintLayout.WAYBILL_CLASSIC)
+    val branding = Branding(app)
+    private val templateStore = TemplateStore(app)
+    var templates by mutableStateOf(templateStore.load())
+        private set
+    var template by mutableStateOf(templates.first())
+        private set
+    val sessions = SessionStore(app)
+    val uploader = Uploader(app, sessions) { settings }
+
+    /** The run of labels the printer gets, and the address the code on them opens. */
+    private var labels: List<Bitmap> = emptyList()
+    var sessionLink by mutableStateOf<String?>(null)
         private set
     var copies by mutableIntStateOf(1)
     var sessionStart by mutableLongStateOf(0L)
@@ -98,17 +109,32 @@ class Booth(private val app: Context, val camera: BoothCamera, private val scope
     var notice by mutableStateOf<String?>(null)
 
     private val shots = mutableListOf<Bitmap>()
+    /** The live view while guests posed, and where each shutter fell — the film is built from these. */
+    private val beats = mutableListOf<SessionMedia.Beat>()
     private var job: Job? = null
     private val sound = MediaActionSound().apply { load(MediaActionSound.SHUTTER_CLICK) }
 
-    val layouts: List<PrintLayout>
-        get() = PrintLayout.entries.filter { it.id in settings.enabledLayouts }.ifEmpty { PrintLayout.entries }
+    init {
+        Pages.load(app)
+        Endpoints.load(app)
+    }
+
+    /** What guests are offered, in the library's order. */
+    val layouts: List<PrintTemplate>
+        get() = templates.filter { it.offered && it.slots.isNotEmpty() }.ifEmpty { templates.take(1) }
+
+    fun saveTemplates(list: List<PrintTemplate>) {
+        templates = list.ifEmpty { Defaults.all() }
+        templateStore.save(templates)
+    }
 
     fun update(s: BoothSettings) {
         val cameraChanged = s.frontCamera != settings.frontCamera
         settings = s
         SettingsStore.save(app, s)
         if (cameraChanged) camera.bind(s.frontCamera)
+        // A gallery set up or switched on shows its real state at once, not at the next minute's poll.
+        uploader.nudge()
     }
 
     fun start() {
@@ -117,8 +143,8 @@ class Booth(private val app: Context, val camera: BoothCamera, private val scope
         if (choices.size == 1) choose(choices[0]) else phase = Phase.Choose
     }
 
-    fun choose(l: PrintLayout) {
-        layout = l
+    fun choose(t: PrintTemplate) {
+        template = t
         copies = 1
         sessionStart = System.currentTimeMillis()
         shoot()
@@ -130,21 +156,32 @@ class Booth(private val app: Context, val camera: BoothCamera, private val scope
         job?.cancel()
         job = scope.launch {
             shots.clear()
-            for (i in 0 until layout.shots) captureOne(i)
+            beats.clear()
+            for (i in 0 until template.shots) captureOne(i)
             develop()
         }
     }
 
     private suspend fun captureOne(i: Int) {
-        val of = layout.shots
+        val of = template.shots
+        val record = settings.makeVideo && camera.available
+        val step = 1000L / SessionMedia.LIVE_FPS
         for (n in settings.countdown downTo 1) {
             phase = Phase.Countdown(i + 1, of, n)
-            delay(1000)
+            if (!record) { delay(1000); continue }
+            // A few frames a second of what the guests were doing while they waited.
+            repeat(SessionMedia.LIVE_FPS) {
+                val started = System.currentTimeMillis()
+                camera.frame()?.let { f -> beats += SessionMedia.Beat.Live(withContext(Dispatchers.Default) { SessionMedia.liveFrame(f) }) }
+                delay((step - (System.currentTimeMillis() - started)).coerceAtLeast(0))
+            }
         }
         val frame = camera.frame() ?: demoFrame(i)
+        beats += SessionMedia.Beat.Shutter(i)
         sound.play(MediaActionSound.SHUTTER_CLICK)
         phase = Phase.Flash(i + 1, of)
-        val shot = withContext(Dispatchers.Default) { cropToGuide(frame, layout.slots[i].aspect) }
+        val aspect = template.slotForShot(i)?.let(template::physicalAspect) ?: 1f
+        val shot = withContext(Dispatchers.Default) { cropToGuide(frame, aspect) }
         shots += shot
         delay(280)
         phase = Phase.Captured(i + 1, of, shot)
@@ -153,9 +190,50 @@ class Booth(private val app: Context, val camera: BoothCamera, private val scope
 
     private suspend fun develop() {
         phase = Phase.Developing
-        val sheet = withContext(Dispatchers.Default) { SheetRenderer.render(layout, shots.toList(), settings) }
-        withContext(Dispatchers.IO) { saveToGallery(sheet) }
-        if (settings.autoPrint) print(sheet) else phase = Phase.Review(sheet)
+        val s = settings
+        val t = template
+        val photos = shots.toList()
+        // The address is settled now, before anything is uploaded, so the code
+        // goes on the print even at a venue with no signal.
+        val token = Tokens.make()
+        sessionLink = GalleryLinks.sessionUrl(s, token)
+        val qr = if (s.printQR) GalleryLinks.qrPayload(s, token) else null
+        val (run, preview) = withContext(Dispatchers.Default) {
+            val labels = Renderer.session(t, photos, Renderer.Job(s, branding, qr = qr))
+            labels to Renderer.strip(labels)
+        }
+        labels = run
+        withContext(Dispatchers.IO) {
+            // The digital copy is the same layout in colour, drawn at twice the label's size.
+            val colour = Renderer.strip(
+                Renderer.session(t, photos, Renderer.Job(s, branding, qr = qr, thermal = false, scale = 2f)),
+                gap = 24, gapColor = Color.rgb(236, 234, 228),
+            )
+            val rec = sessions.save(token, s.eventTitle, photos, colour, s.photoLongEdge)
+            saveToGallery(colour)
+            rec
+        }.let { rec ->
+            // The loop and the film are made while the guest looks at their print,
+            // and the session joins the upload queue once they exist.
+            val beatsNow = beats.toList()
+            scope.launch(Dispatchers.Default) { finishMedia(rec, t, photos, beatsNow, s) }
+        }
+        if (s.autoPrint) print(preview) else phase = Phase.Review(preview)
+    }
+
+    private fun finishMedia(start: SessionRecord, t: PrintTemplate, photos: List<Bitmap>, beats: List<SessionMedia.Beat>, s: BoothSettings) {
+        var rec = start
+        val dir = sessions.dir(rec.token)
+        if (s.makeGif) runCatching {
+            SessionMedia.gif(t, photos, s, branding, java.io.File(dir, SessionMedia.GIF))
+            rec = rec.copy(gif = SessionMedia.GIF)
+        }
+        if (s.makeVideo) runCatching {
+            SessionMedia.video(beats, photos, s, java.io.File(dir, SessionMedia.VIDEO))
+            rec = rec.copy(video = SessionMedia.VIDEO)
+        }
+        sessions.write(rec)
+        if (s.uploadEnabled) uploader.enqueue(rec.token)
     }
 
     fun print() {
@@ -171,7 +249,7 @@ class Booth(private val app: Context, val camera: BoothCamera, private val scope
     private suspend fun print(sheet: Bitmap) {
         phase = Phase.Printing(sheet)
         val result = runCatching {
-            val bytes = withContext(Dispatchers.Default) { PrinterJob.encode(sheet, layout.paper, copies, settings) }
+            val bytes = withContext(Dispatchers.Default) { PrinterJob.encode(labels, template.paper, copies, settings) }
             Printers.send(app, settings, bytes)
         }
         phase = Phase.Done(sheet, result.isSuccess, result.exceptionOrNull()?.message ?: "")
@@ -180,16 +258,25 @@ class Booth(private val app: Context, val camera: BoothCamera, private val scope
     fun finish() {
         job?.cancel()
         shots.clear()
+        labels = emptyList()
+        sessionLink = null
         sessionStart = 0L
         phase = Phase.Idle
     }
 
     suspend fun testPrint(paper: Paper): String = try {
         val bytes = withContext(Dispatchers.Default) {
-            PrinterJob.encode(SheetRenderer.testSheet(paper, settings), paper, 1, settings)
+            PrinterJob.encode(Renderer.testSheet(paper, settings), paper, 1, settings)
         }
         Printers.send(app, settings, bytes)
         "TEST SENT · ${bytes.size / 1024} KB"
+    } catch (e: Exception) {
+        "FAILED · ${e.message}"
+    }
+
+    suspend fun findGap(paper: Paper): String = try {
+        Printers.send(app, settings, PrinterJob.findGap(paper, settings))
+        "GAP SENSED · ${paper.label}"
     } catch (e: Exception) {
         "FAILED · ${e.message}"
     }
