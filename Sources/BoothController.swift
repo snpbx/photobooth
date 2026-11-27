@@ -361,11 +361,18 @@ final class BoothController: ObservableObject {
         // A handful of methods used to paper over this by calling
         // `objectWillChange.send()` by hand; the ones nobody thought of are
         // the bugs.
+        // The printer is deliberately absent: it is polled every three seconds,
+        // and the two views that show its state observe it directly. Waking the
+        // whole console on a tick that usually says "still idle" is what made
+        // taps feel late on a screen carried to an iPad over USB.
         for publisher in [templates.objectWillChange,
                           storage.objectWillChange,
-                          printer.objectWillChange,
                           uploader.objectWillChange] {
             publisher
+                // Coalesced. A drain that queues twenty sessions, or a
+                // reconcile that rewrites twenty records, arrives as one
+                // redraw rather than twenty.
+                .throttle(for: .milliseconds(120), scheduler: RunLoop.main, latest: true)
                 .sink { [weak self] _ in self?.objectWillChange.send() }
                 .store(in: &cancels)
         }

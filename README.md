@@ -760,6 +760,25 @@ renamed everybody's sheet retrospectively would be worse than no report at all.
 Sessions shot before this keep working — they fall back to the event's layout,
 and then to the built-in they were shot with.
 
+## The Booth tab — what the guests are seeing
+
+The console and the booth have always been two windows on two displays, and an
+operator at the console had to look up to know what the people in front of it
+were seeing. The **Booth** tab is that screen, live, in the console — the same
+view, drawn from the same state, not a description of it.
+
+Over it sit the four things an operator reaches for during an evening: the
+layout, colour or black and white, how many copies, print the last one again,
+and the retake numbers. They are over the mirror rather than beside it because
+that is where the operator is already looking.
+
+**A mirror, not a remote.** Taps reach the controls and never the mirrored
+screen: a stray tap on a picture of a booth must not start anything in front of
+real people. The control bar is opaque — the booth's own captions are
+white-on-black and read straight through anything translucent — and it can be
+folded away with the button in the corner when the whole screen matters more
+than the controls.
+
 ## The Quick tab — running the booth from a phone
 
 Admin assumes a mouse and a window: three columns of cards, hairlines,
@@ -1046,6 +1065,18 @@ Two things the editor does deliberately:
 
 - Each JPEG is written to disk before anything else in the workflow continues,
   and the camera card copy is only deleted after that write returns.
+- **A push that stalls is abandoned in twenty seconds, not ten minutes.** Git
+  is told to give up on a transfer that drops under a kilobyte a second
+  (`http.lowSpeedLimit`), with a ninety-second wall-clock backstop. The old
+  six-hundred-second timeout held the publishing lock the whole time, so every
+  session finished behind it waited — for a page that was not going to appear
+  on that attempt anyway. The commit is already made and the queue retries, so
+  failing fast costs one tick; hanging cost the evening. (Seen on 25 October:
+  two pushes timing out after 600s within two minutes.)
+- **An unanswerable printer question is not a "no".** `lpstat` that times out
+  or returns nothing used to clear the printer list, which read as "not
+  installed on this Mac" — about a SELPHY that was, at that moment, printing.
+  The last known state is kept until the next tick says otherwise.
 - **A sheet or a loop rebuilt after publishing is saved under a new name**
   (`print-2.jpg`, `session-2.gif`). The same reasoning as a retake, and the
   same trap: the first upload has already put a picture behind `print.jpg` on

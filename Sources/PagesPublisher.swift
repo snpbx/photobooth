@@ -375,7 +375,24 @@ struct PagesPublisher {
         // An empty commit means the session was already published — not an error.
         _ = try? Self.git(["commit", "-m", message], in: repo)
         guard remoteURL() != nil else { throw PagesError.noRemote }
-        try Self.git(["push", "-u", "origin", branch], in: repo, timeout: 600)
+        // Ninety seconds, not ten minutes.
+        //
+        // A push on a venue's wifi either goes or it does not, and a `git` that
+        // sat there for six hundred seconds held this lock the whole time —
+        // every session finished behind it waited, guests included, for a page
+        // that was never going to appear on that attempt. The queue retries
+        // with a backoff and the commit is already made, so a push that fails
+        // fast costs nothing but the next tick; one that hangs costs the
+        // evening. (Seen on 25 October: "git push failed — timed out after
+        // 600s", twice in two minutes.)
+        // `lowSpeedLimit`/`lowSpeedTime` are the part that actually helps on a
+        // venue's wifi: git gives up on a transfer that drops under a kilobyte
+        // a second for twenty seconds, which is a stalled push recognised for
+        // what it is rather than waited out. The wall-clock timeout behind it
+        // is the backstop.
+        try Self.git(["-c", "http.lowSpeedLimit=1000",
+                      "-c", "http.lowSpeedTime=20",
+                      "push", "-u", "origin", branch], in: repo, timeout: 90)
     }
 
     // MARK: - Images

@@ -84,7 +84,13 @@ final class PrinterService: ObservableObject {
 
     func refresh() {
         Task.detached(priority: .utility) {
-            let listing = Shell.run("/usr/bin/lpstat", ["-p", "-d"])
+            // Short on purpose: a wedged CUPS must not hold a status check open
+            // for ten seconds at a time while an event is running.
+            let listing = Shell.run("/usr/bin/lpstat", ["-p", "-d"], timeout: 5)
+            guard listing.status == 0 else {
+                Log.shared.warn("lpstat did not answer — the printer's state is whatever it last was.")
+                return
+            }
             await MainActor.run { self.applyListing(listing.out) }
         }
     }
@@ -106,6 +112,20 @@ final class PrinterService: ObservableObject {
                     .trimmingCharacters(in: .whitespaces)
             }
         }
+        // A listing that came back with nothing in it is a question that did
+        // not get answered — `lpstat` timed out, or CUPS was busy with the job
+        // it is in the middle of. That is not the same as a printer that is
+        // not there, and the difference matters: the booth used to announce
+        // "not installed on this Mac" about the SELPHY that was, at that
+        // moment, printing. Keep what was last known and wait for the next
+        // tick.
+        guard !names.isEmpty else {
+            if !text.isEmpty {
+                Log.shared.warn("Could not read the printer list — keeping the last known state.")
+            }
+            return
+        }
+
         availablePrinters = names
         systemDefault = def
 

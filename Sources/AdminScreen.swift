@@ -5,6 +5,8 @@ enum AdminTab: String, CaseIterable, Identifiable {
     /// The four things an operator touches during an event, at thumb size —
     /// for running the booth from a phone over screen sharing.
     case quick = "Quick"
+    /// The guests' screen as it is now, with the controls over it.
+    case booth = "Booth"
     case control = "Control"
     case gallery = "Sessions"
     case settings = "Settings"
@@ -14,6 +16,7 @@ enum AdminTab: String, CaseIterable, Identifiable {
     var glyph: String {
         switch self {
         case .quick:    return "hand.tap"
+        case .booth:    return "person.2.wave.2"
         case .control:  return "slider.horizontal.3"
         case .gallery:  return "photo.stack"
         case .settings: return "gearshape"
@@ -52,7 +55,7 @@ struct AdminScreen: View {
             // 820pt window is a quarter of the console spent on navigation.
             let railExpanded = geo.size.width >= 900
             HStack(spacing: 0) {
-                AdminSidebar(c: c, tab: tab, expanded: railExpanded)
+                AdminSidebar(printer: c.printer, c: c, tab: tab, expanded: railExpanded)
                 Rectangle().fill(Palette.hairline).frame(width: 1)
 
                 VStack(spacing: 0) {
@@ -61,6 +64,7 @@ struct AdminScreen: View {
                     Group {
                         switch tab.wrappedValue {
                         case .quick:    QuickTab(c: c)
+                        case .booth:    BoothMirrorTab(c: c)
                         case .control:  ControlTab(c: c)
                         case .gallery:  GalleryTab(c: c)
                         case .settings: SettingsTab(c: c)
@@ -103,6 +107,16 @@ struct AdminScreen: View {
 /// It also puts the things an operator glances at, rather than presses — camera,
 /// printer, disk — in one column instead of strung along a toolbar.
 private struct AdminSidebar: View {
+    /// Observed directly rather than read through the controller.
+    ///
+    /// The printer is polled every three seconds. Reading its state through
+    /// `c` meant each poll invalidated every view that observes the
+    /// controller — the whole console — and on a screen carried to an iPad
+    /// over USB a console-wide redraw is a frame re-encoded and shipped for
+    /// nothing. That is what made taps feel late. Observing the printer here
+    /// keeps this strip live and leaves the rest of the window alone.
+    @ObservedObject var printer: PrinterService
+
     @ObservedObject var c: BoothController
     @Binding var tab: AdminTab
     let expanded: Bool
@@ -150,7 +164,7 @@ private struct AdminSidebar: View {
         VStack(alignment: .leading, spacing: 12) {
             Rectangle().fill(Palette.hairline).frame(height: 1)
             StatusReadout(caption: "Camera", value: c.cameraState.label, tint: c.cameraState.tint)
-            StatusReadout(caption: "Printer", value: c.printer.state.label, tint: c.printer.state.tint)
+            StatusReadout(caption: "Printer", value: printer.state.label, tint: printer.state.tint)
             StatusReadout(caption: "Disk", value: "\(c.storage.freeSpaceMB.asDiskSize) free",
                           tint: c.storage.freeSpaceMB < 500 ? Palette.statusWarn : Palette.textDim)
         }
@@ -336,7 +350,7 @@ private struct ControlTab: View {
                         AnyView(EventCard(c: c)),
                         AnyView(EventTrackerCard(c: c)),
                         AnyView(CameraCard(c: c, live: c.livePreview)),
-                        AnyView(PrinterCard(c: c)),
+                        AnyView(PrinterCard(printer: c.printer, c: c)),
                         AnyView(BoothButtonCard(c: c, trigger: c.trigger)),
                         AnyView(TimingCard(c: c)),
                         AnyView(GallerySiteCard(c: c, uploader: c.uploader)),
@@ -1659,25 +1673,28 @@ private struct LayoutChoice: View {
 // MARK: Printer card
 
 private struct PrinterCard: View {
+    /// Observed directly, for the same reason the sidebar's strip is.
+    @ObservedObject var printer: PrinterService
+
     @ObservedObject var c: BoothController
 
     var body: some View {
         SectionCard(title: "Printer",
                     accessory: AnyView(
                         HStack(spacing: 6) {
-                            StatusDot(tint: c.printer.state.tint)
-                            Text(c.printer.state.label.uppercased())
+                            StatusDot(tint: printer.state.tint)
+                            Text(printer.state.label.uppercased())
                                 .font(VHS.mono(10, .semibold))
                                 .tracking(0.8)
-                                .foregroundStyle(c.printer.state.tint)
+                                .foregroundStyle(printer.state.tint)
                                 .lineLimit(1)
                         })) {
 
             Picker("Destination", selection: Binding(
                 get: { c.settingsService.settings.printerName },
                 set: { c.settingsService.settings.printerName = $0 })) {
-                    Text("System default (\(c.printer.systemDefault))").tag("")
-                    ForEach(c.printer.availablePrinters, id: \.self) { Text($0).tag($0) }
+                    Text("System default (\(printer.systemDefault))").tag("")
+                    ForEach(printer.availablePrinters, id: \.self) { Text($0).tag($0) }
             }
             .labelsHidden()
 
@@ -1690,14 +1707,14 @@ private struct PrinterCard: View {
                 Text("Queue")
                     .font(.system(size: 12, weight: .medium))
                 Spacer()
-                Text("\(c.printer.queueDepth) job(s)")
+                Text("\(printer.queueDepth) job(s)")
                     .font(.system(size: 12, design: .monospaced))
-                    .foregroundStyle(c.printer.queueDepth > 0 ? Palette.statusWarn : .secondary)
+                    .foregroundStyle(printer.queueDepth > 0 ? Palette.statusWarn : .secondary)
             }
 
-            if !c.printer.jobs.isEmpty {
+            if !printer.jobs.isEmpty {
                 VStack(alignment: .leading, spacing: 3) {
-                    ForEach(c.printer.jobs.suffix(4).reversed()) { j in
+                    ForEach(printer.jobs.suffix(4).reversed()) { j in
                         HStack(spacing: 6) {
                             Image(systemName: j.done ? "checkmark.circle.fill"
                                   : (j.failed ? "xmark.circle.fill" : "arrow.triangle.2.circlepath"))
@@ -1721,14 +1738,14 @@ private struct PrinterCard: View {
                 Label("Test Print", systemImage: "printer.fill")
             }
             .buttonStyle(PrimaryButtonStyle())
-            .disabled(!c.printer.state.isReady || c.isPrintBusy)
+            .disabled(!printer.state.isReady || c.isPrintBusy)
 
             HStack(spacing: 8) {
-                Button("Refresh") { c.printer.refresh() }
+                Button("Refresh") { printer.refresh() }
                     .buttonStyle(QuietButtonStyle())
-                Button("Cancel Queue") { c.printer.cancelAll() }
+                Button("Cancel Queue") { printer.cancelAll() }
                     .buttonStyle(QuietButtonStyle(destructive: true))
-                    .disabled(c.printer.queueDepth == 0)
+                    .disabled(printer.queueDepth == 0)
             }
 
             Text("Prints are sent as flattened \(c.settings.dpi) DPI 4×6 JPEGs through the macOS print system.")
