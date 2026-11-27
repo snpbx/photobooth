@@ -21,11 +21,17 @@ struct BoothMirrorTab: View {
     @ObservedObject var c: BoothController
     @State private var showControls = true
 
-    /// Camera-sized, not finger-sized. These are read at a glance and pressed
-    /// with a mouse or a thumb on a tablet; the rails would swallow the picture
-    /// at console proportions.
-    private let chip: CGFloat = 30
-    private let rail: CGFloat = 112
+    /// Sized for a thumb on the booth's own iPad, not for a mouse.
+    ///
+    /// Forty-four points is the smallest target a fingertip hits reliably —
+    /// about eight and a half millimetres on an iPad at 2× — and these are
+    /// pressed by somebody standing beside a booth, often while talking to
+    /// whoever is in front of it. The glass they sit on is kept faint so that
+    /// making them large does not cost the picture: a wide translucent box is
+    /// easier to hit than a small opaque one *and* easier to see through.
+    private let chip: CGFloat = 44
+    private let small: CGFloat = 40
+    private let rail: CGFloat = 152
 
     var body: some View {
         ZStack {
@@ -64,10 +70,10 @@ struct BoothMirrorTab: View {
                     withAnimation(.easeOut(duration: 0.16)) { showControls.toggle() }
                 } label: {
                     Image(systemName: showControls ? "eye.slash" : "slider.horizontal.3")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 14, weight: .semibold))
                         .frame(width: chip, height: chip)
-                        .background(glass, in: RoundedRectangle(cornerRadius: 7))
-                        .foregroundStyle(.white.opacity(0.85))
+                        .modifier(GlassBox())
+                        .foregroundStyle(.white.opacity(0.9))
                 }
                 .buttonStyle(.plain)
                 .help(showControls ? "Clear the controls off the picture" : "Show the controls")
@@ -91,15 +97,18 @@ struct BoothMirrorTab: View {
                             }
                         } label: {
                             Text(choice.name)
-                                .font(VHS.mono(10, isOn(choice) ? .bold : .regular))
+                                .font(VHS.mono(12, isOn(choice) ? .bold : .regular))
                                 .lineLimit(1)
                                 .truncationMode(.tail)
-                                .padding(.horizontal, 8)
-                                .frame(width: rail, height: 26, alignment: .leading)
+                                .padding(.horizontal, 10)
+                                .frame(width: rail, height: chip, alignment: .leading)
                                 .background(isOn(choice) ? Color.white.opacity(0.92) : glass,
-                                            in: RoundedRectangle(cornerRadius: 6))
+                                            in: RoundedRectangle(cornerRadius: 9))
+                                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .stroke(Color.white.opacity(0.22), lineWidth: 1)
+                                    .allowsHitTesting(false))
                                 .foregroundStyle(isOn(choice) ? Color.black : .white.opacity(0.85))
-                                .contentShape(RoundedRectangle(cornerRadius: 6))
+                                .contentShape(RoundedRectangle(cornerRadius: 9))
                         }
                         .buttonStyle(.plain)
                         .disabled(c.state.isSessionActive)
@@ -132,9 +141,9 @@ struct BoothMirrorTab: View {
                         c.settingsService.settings.copies = max(1, c.settings.copies - 1)
                     }
                     Text("\(c.settings.copies)")
-                        .font(VHS.mono(12, .bold)).monospacedDigit()
-                        .frame(width: 34, height: chip)
-                        .background(glass, in: RoundedRectangle(cornerRadius: 6))
+                        .font(VHS.mono(15, .bold)).monospacedDigit()
+                        .frame(width: rail - chip * 2 - 8, height: chip)
+                        .modifier(GlassBox())
                         .foregroundStyle(.white)
                     step("plus") {
                         c.settingsService.settings.copies = min(10, c.settings.copies + 1)
@@ -146,14 +155,13 @@ struct BoothMirrorTab: View {
                 Button { c.printCurrentSession() } label: {
                     HStack(spacing: 5) {
                         Image(systemName: "printer")
-                        Text("LAST").font(VHS.mono(10, .bold))
+                        Text("LAST").font(VHS.mono(12, .bold))
                     }
-                    .font(.system(size: 11, weight: .semibold))
-                    .padding(.horizontal, 9)
-                    .frame(height: chip)
-                    .background(glass, in: RoundedRectangle(cornerRadius: 6))
+                    .font(.system(size: 13, weight: .semibold))
+                    .frame(width: rail, height: chip)
+                    .modifier(GlassBox())
                     .foregroundStyle(.white.opacity(0.9))
-                    .contentShape(RoundedRectangle(cornerRadius: 6))
+                    .contentShape(RoundedRectangle(cornerRadius: 9))
                 }
                 .buttonStyle(.plain)
                 .disabled(c.currentSession?.printFileName == nil || c.isPrintBusy)
@@ -169,7 +177,7 @@ struct BoothMirrorTab: View {
         let total = max(1, c.shotCount)
         let taken = Set((c.currentSession?.photos ?? []).map(\.index))
         return VStack(alignment: .trailing, spacing: 4) {
-            FlowRow(spacing: 4, perRow: 4) {
+            FlowRow(spacing: 6, perRow: 3) {
                 (1...total).map { n in
                     let queued = c.retakeQueue.contains(n)
                     let can = c.state.isSessionActive
@@ -178,12 +186,15 @@ struct BoothMirrorTab: View {
                     return AnyView(
                         Button { c.toggleRetake(shot: n) } label: {
                             Text("\(n)")
-                                .font(VHS.mono(10, .bold)).monospacedDigit()
-                                .frame(width: 24, height: 24)
+                                .font(VHS.mono(14, .bold)).monospacedDigit()
+                                .frame(width: small, height: small)
                                 .background(queued ? Palette.ember.opacity(0.92) : glass,
-                                            in: RoundedRectangle(cornerRadius: 5))
-                                .foregroundStyle(queued ? .white : .white.opacity(can ? 0.85 : 0.3))
-                                .contentShape(RoundedRectangle(cornerRadius: 5))
+                                            in: RoundedRectangle(cornerRadius: 9))
+                                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .stroke(Color.white.opacity(0.22), lineWidth: 1)
+                                    .allowsHitTesting(false))
+                                .foregroundStyle(queued ? .white : .white.opacity(can ? 0.9 : 0.35))
+                                .contentShape(RoundedRectangle(cornerRadius: 9))
                         }
                         .buttonStyle(.plain)
                         .disabled(!can)
@@ -194,12 +205,11 @@ struct BoothMirrorTab: View {
                 Button { c.resumeForRetakes() } label: {
                     HStack(spacing: 5) {
                         Image(systemName: "camera")
-                        Text("SHOOT").font(VHS.mono(10, .bold))
+                        Text("SHOOT").font(VHS.mono(12, .bold))
                     }
-                    .font(.system(size: 11, weight: .semibold))
-                    .padding(.horizontal, 9)
-                    .frame(height: 26)
-                    .background(Palette.ember.opacity(0.92), in: RoundedRectangle(cornerRadius: 6))
+                    .font(.system(size: 13, weight: .semibold))
+                    .frame(width: rail, height: chip)
+                    .background(Palette.ember.opacity(0.92), in: RoundedRectangle(cornerRadius: 9))
                     .foregroundStyle(.white)
                     .contentShape(RoundedRectangle(cornerRadius: 6))
                 }
@@ -212,13 +222,13 @@ struct BoothMirrorTab: View {
 
     /// The dark glass every readout sits on: enough to be legible over a lit
     /// face, little enough to see the face through.
-    private var glass: Color { Color.black.opacity(0.42) }
+    private var glass: Color { Color.black.opacity(0.34) }
 
     private func group<V: View>(_ title: String, trailing: Bool = false,
                                 @ViewBuilder _ content: () -> V) -> some View {
         VStack(alignment: trailing ? .trailing : .leading, spacing: 4) {
             Text(title.uppercased())
-                .font(VHS.mono(9, .bold)).tracking(1.1)
+                .font(VHS.mono(10, .bold)).tracking(1.1)
                 .foregroundStyle(.white.opacity(0.55))
                 .shadow(color: .black.opacity(0.8), radius: 2)
             content()
@@ -228,12 +238,15 @@ struct BoothMirrorTab: View {
     private func tile(_ label: String, on: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(label)
-                .font(VHS.mono(10, .bold))
-                .frame(width: 54, height: chip)
+                .font(VHS.mono(12, .bold))
+                .frame(width: (rail - 6) / 2, height: chip)
                 .background(on ? Color.white.opacity(0.92) : glass,
-                            in: RoundedRectangle(cornerRadius: 6))
-                .foregroundStyle(on ? Color.black : .white.opacity(0.85))
-                .contentShape(RoundedRectangle(cornerRadius: 6))
+                            in: RoundedRectangle(cornerRadius: 9))
+                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .stroke(Color.white.opacity(0.22), lineWidth: 1)
+                    .allowsHitTesting(false))
+                .foregroundStyle(on ? Color.black : .white.opacity(0.9))
+                .contentShape(RoundedRectangle(cornerRadius: 9))
         }
         .buttonStyle(.plain)
     }
@@ -241,11 +254,11 @@ struct BoothMirrorTab: View {
     private func step(_ symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 10, weight: .bold))
-                .frame(width: 26, height: chip)
-                .background(glass, in: RoundedRectangle(cornerRadius: 6))
-                .foregroundStyle(.white.opacity(0.85))
-                .contentShape(RoundedRectangle(cornerRadius: 6))
+                .font(.system(size: 13, weight: .bold))
+                .frame(width: chip, height: chip)
+                .modifier(GlassBox())
+                .foregroundStyle(.white.opacity(0.9))
+                .contentShape(RoundedRectangle(cornerRadius: 9))
         }
         .buttonStyle(.plain)
     }
@@ -255,5 +268,23 @@ struct BoothMirrorTab: View {
         case .builtIn(let l):      return c.activeTemplate == nil && c.settings.layout == l
         case .template(let id, _): return c.activeTemplate?.id == id
         }
+    }
+}
+
+/// The dark glass a readout sits on.
+///
+/// Faint, because the picture behind it is the point — but with an edge, so
+/// that a large translucent box still reads as a thing to press when the
+/// preview behind it is a white wall or a flash-lit face rather than a dark
+/// room. Without the edge a pale frame swallows it.
+private struct GlassBox: ViewModifier {
+    var radius: CGFloat = 9
+    func body(content: Content) -> some View {
+        content
+            .background(Color.black.opacity(0.34),
+                        in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .stroke(Color.white.opacity(0.22), lineWidth: 1)
+                .allowsHitTesting(false))
     }
 }
